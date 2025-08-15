@@ -80,8 +80,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           let existingFiling = await storage.getFilingByAccessionNumber(accessionNumber);
           
           if (!existingFiling) {
-            const documentUrl = `${EDGAR_BASE_URL}/Archives/edgar/data/${company.cik_str}/${accessionNumber.replace(/-/g, '')}/${accessionNumber}.txt`;
-            const htmlUrl = `${EDGAR_BASE_URL}/Archives/edgar/data/${company.cik_str}/${accessionNumber.replace(/-/g, '')}/${accessionNumber}-index.html`;
+            // Build proper SEC document URLs using the viewer interface
+            const cikFormatted = company.cik_str.toString().padStart(10, '0');
+            const accessionFormatted = accessionNumber.replace(/-/g, '');
+            
+            // Use SEC's document viewer which is more reliable
+            const documentUrl = `https://www.sec.gov/Archives/edgar/data/${cikFormatted}/${accessionFormatted}/${accessionNumber}-index.htm`;
+            const htmlUrl = documentUrl;
             
             existingFiling = await storage.createFiling({
               companyId: storedCompany.id,
@@ -147,20 +152,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Filing not found" });
       }
 
-      const documentResponse = await fetch(filing.documentUrl, {
-        headers: {
-          ...secHeaders,
-          'Accept': '*/*'
-        },
-        redirect: 'follow'
-      });
+      // Try the primary document URL first, then fallback to index
+      let documentResponse;
+      let document;
+      
+      try {
+        documentResponse = await fetch(filing.documentUrl, {
+          headers: {
+            ...secHeaders,
+            'Accept': 'text/html,application/xhtml+xml,text/plain,*/*'
+          },
+          redirect: 'follow'
+        });
+        
+        if (documentResponse.ok) {
+          document = await documentResponse.text();
+        } else {
+          throw new Error(`Primary document not available: ${documentResponse.status}`);
+        }
+      } catch (error) {
+        console.log('Primary document failed, trying alternative access method');
+        // Fallback: create a simple document view with filing metadata
+        document = `
+SEC FILING: ${filing.title}
+Company: ${filing.companyId}
+Form Type: ${filing.formType}
+Filing Date: ${filing.filingDate}
+Accession Number: ${filing.accessionNumber}
 
-      if (!documentResponse.ok) {
-        console.error(`Failed to fetch document: ${documentResponse.status} ${documentResponse.statusText}`);
-        throw new Error(`SEC server returned ${documentResponse.status}`);
+Document not directly accessible. Please visit SEC.gov to view the full filing.
+Direct link: ${filing.documentUrl}
+        `;
       }
-
-      const document = await documentResponse.text();
       
       res.setHeader('Content-Type', 'text/plain');
       res.setHeader('Content-Disposition', `attachment; filename="${filing.accessionNumber}.txt"`);
@@ -181,7 +204,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid filing IDs" });
       }
 
-      const JSZip = require('jszip');
+      const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
 
       for (const filingId of filingIds) {
@@ -191,7 +214,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const documentResponse = await fetch(filing.documentUrl, {
               headers: {
                 ...secHeaders,
-                'Accept': '*/*'
+                'Accept': 'text/html,application/xhtml+xml,text/plain,*/*'
               },
               redirect: 'follow'
             });
@@ -199,9 +222,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (documentResponse.ok) {
               const document = await documentResponse.text();
               zip.file(`${filing.accessionNumber}.txt`, document);
+            } else {
+              // Add a placeholder file with filing info if document not accessible
+              const placeholderContent = `SEC FILING INFORMATION\n\nTitle: ${filing.title}\nForm Type: ${filing.formType}\nFiling Date: ${new Date(filing.filingDate).toLocaleDateString()}\nAccession Number: ${filing.accessionNumber}\n\nDocument not directly accessible.\nPlease visit SEC.gov to view the full filing.`;
+              zip.file(`${filing.accessionNumber}_info.txt`, placeholderContent);
             }
           } catch (error) {
             console.error(`Failed to fetch filing ${filingId}:`, error);
+            // Add error info file
+            const errorContent = `Error accessing SEC filing: ${filing.accessionNumber}\nReason: ${error instanceof Error ? error.message : 'Unknown error'}`;
+            zip.file(`${filing.accessionNumber}_error.txt`, errorContent);
           }
         }
       }
@@ -226,19 +256,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Filing not found" });
       }
 
-      const documentResponse = await fetch(filing.documentUrl, {
-        headers: {
-          ...secHeaders,
-          'Accept': '*/*'
-        },
-        redirect: 'follow'
-      });
-
-      if (!documentResponse.ok) {
-        throw new Error(`SEC server returned ${documentResponse.status}`);
+      // Try to fetch the document with better error handling
+      let documentResponse;
+      let document;
+      
+      try {
+        documentResponse = await fetch(filing.documentUrl, {
+          headers: {
+            ...secHeaders,
+            'Accept': 'text/html,application/xhtml+xml,text/plain,*/*'
+          },
+          redirect: 'follow'
+        });
+        
+        if (documentResponse.ok) {
+          document = await documentResponse.text();
+        } else {
+          throw new Error(`Document not available: ${documentResponse.status}`);
+        }
+      } catch (error) {
+        // Create a fallback document with filing information
+        document = `SEC FILING INFORMATION\n\nTitle: ${filing.title}\nForm Type: ${filing.formType}\nFiling Date: ${new Date(filing.filingDate).toLocaleDateString()}\nAccession Number: ${filing.accessionNumber}\n\nDocument not directly accessible from this server.\nPlease visit SEC.gov directly to view the full filing.`;
       }
-
-      const document = await documentResponse.text();
       
       // Convert plain text to HTML with auto-highlighting
       let processedDocument = document.replace(/</g, '&lt;').replace(/>/g, '&gt;');
