@@ -53,6 +53,8 @@ export class MemStorage implements IStorage {
       ...insertCompany,
       id,
       createdAt: new Date(),
+      sector: insertCompany.sector ?? null,
+      industry: insertCompany.industry ?? null,
     };
     this.companies.set(id, company);
     return company;
@@ -80,6 +82,13 @@ export class MemStorage implements IStorage {
       ...insertFiling,
       id,
       createdAt: new Date(),
+      title: insertFiling.title ?? null,
+      size: insertFiling.size ?? null,
+      pages: insertFiling.pages ?? null,
+      reportDate: insertFiling.reportDate ?? null,
+      fiscalYear: insertFiling.fiscalYear ?? null,
+      fiscalPeriod: insertFiling.fiscalPeriod ?? null,
+      htmlUrl: insertFiling.htmlUrl ?? null,
     };
     this.filings.set(id, filing);
     return filing;
@@ -92,6 +101,13 @@ export class MemStorage implements IStorage {
         ...insertFiling,
         id,
         createdAt: new Date(),
+        title: insertFiling.title ?? null,
+        size: insertFiling.size ?? null,
+        pages: insertFiling.pages ?? null,
+        reportDate: insertFiling.reportDate ?? null,
+        fiscalYear: insertFiling.fiscalYear ?? null,
+        fiscalPeriod: insertFiling.fiscalPeriod ?? null,
+        htmlUrl: insertFiling.htmlUrl ?? null,
       };
       this.filings.set(id, filing);
       return filing;
@@ -105,6 +121,9 @@ export class MemStorage implements IStorage {
       ...insertSearch,
       id,
       createdAt: new Date(),
+      results: insertSearch.results ?? null,
+      include10K: insertSearch.include10K ?? null,
+      include10Q: insertSearch.include10Q ?? null,
     };
     this.searches.set(id, search);
     return search;

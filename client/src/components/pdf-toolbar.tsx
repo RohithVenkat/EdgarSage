@@ -138,7 +138,7 @@ export function PDFToolbar({ filing, company }: PDFToolbarProps) {
         <label className="flex items-center space-x-2">
           <Checkbox
             checked={highlightFinancials}
-            onCheckedChange={setHighlightFinancials}
+            onCheckedChange={(checked) => setHighlightFinancials(checked === true)}
             data-testid="checkbox-highlight-financials"
           />
           <span className="text-sm text-gray-600">Financial Statements</span>
@@ -148,7 +148,7 @@ export function PDFToolbar({ filing, company }: PDFToolbarProps) {
         <label className="flex items-center space-x-2">
           <Checkbox
             checked={highlightEbitda}
-            onCheckedChange={setHighlightEbitda}
+            onCheckedChange={(checked) => setHighlightEbitda(checked === true)}
             data-testid="checkbox-highlight-ebitda"
           />
           <span className="text-sm text-gray-600">EBITDA</span>
@@ -158,7 +158,7 @@ export function PDFToolbar({ filing, company }: PDFToolbarProps) {
         <label className="flex items-center space-x-2">
           <Checkbox
             checked={highlightGuidance}
-            onCheckedChange={setHighlightGuidance}
+            onCheckedChange={(checked) => setHighlightGuidance(checked === true)}
             data-testid="checkbox-highlight-guidance"
           />
           <span className="text-sm text-gray-600">Guidance</span>

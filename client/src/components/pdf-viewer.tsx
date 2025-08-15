@@ -1,5 +1,5 @@
-import { PDFToolbar } from "./pdf-toolbar";
-import { BookmarkSidebar } from "./bookmark-sidebar";
+import { PDFToolbar } from "@/components/pdf-toolbar";
+import { BookmarkSidebar } from "@/components/bookmark-sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { 
@@ -67,7 +67,7 @@ export function PDFViewer({ filing, company }: PDFViewerProps) {
       
       <div className="flex flex-1 overflow-hidden">
         <BookmarkSidebar 
-          onBookmarkJump={(page) => setCurrentPage(page)}
+          onBookmarkJump={(page: number) => setCurrentPage(page)}
           currentPage={currentPage}
         />
         

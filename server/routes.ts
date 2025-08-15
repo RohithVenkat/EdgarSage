@@ -89,13 +89,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
               formType,
               filingDate,
               reportDate,
-              fiscalYear: filings.fy[i]?.toString(),
-              fiscalPeriod: filings.fp[i],
+              fiscalYear: filings.fy?.[i]?.toString() || null,
+              fiscalPeriod: filings.fp?.[i] || null,
               documentUrl,
               htmlUrl,
-              size: filings.size[i],
+              size: filings.size?.[i] || null,
               pages: null,
-              title: `${formType} - ${formType === '10-K' ? 'Annual' : 'Quarterly'} Report ${filings.fy[i] || ''}`,
+              title: `${formType} - ${formType === '10-K' ? 'Annual' : 'Quarterly'} Report ${filings.fy?.[i] || ''}`,
             });
           }
           
