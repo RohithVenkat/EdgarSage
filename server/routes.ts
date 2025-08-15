@@ -148,11 +148,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const documentResponse = await fetch(filing.documentUrl, {
-        headers: secHeaders
+        headers: {
+          ...secHeaders,
+          'Accept': '*/*'
+        },
+        redirect: 'follow'
       });
 
       if (!documentResponse.ok) {
-        throw new Error("Failed to fetch document");
+        console.error(`Failed to fetch document: ${documentResponse.status} ${documentResponse.statusText}`);
+        throw new Error(`SEC server returned ${documentResponse.status}`);
       }
 
       const document = await documentResponse.text();
@@ -162,7 +167,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.send(document);
 
     } catch (error) {
-      res.status(500).json({ message: "Failed to download filing" });
+      console.error('Download error:', error);
+      res.status(500).json({ message: error instanceof Error ? error.message : "Failed to download filing" });
     }
   });
 
@@ -175,15 +181,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid filing IDs" });
       }
 
-      const JSZip = require('jszip');
-      const zip = new JSZip();
+      const JSZip = await import('jszip');
+      const zip = new JSZip.default();
 
       for (const filingId of filingIds) {
         const filing = await storage.getFiling(filingId);
         if (filing) {
           try {
             const documentResponse = await fetch(filing.documentUrl, {
-              headers: secHeaders
+              headers: {
+                ...secHeaders,
+                'Accept': '*/*'
+              },
+              redirect: 'follow'
             });
             
             if (documentResponse.ok) {
