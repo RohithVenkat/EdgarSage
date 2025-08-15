@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { usePDFSearch } from "@/hooks/use-pdf-search";
 import { Download, Printer, Search, ChevronUp, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,19 @@ export function PDFToolbar({ filing, company }: PDFToolbarProps) {
   
   const { toast } = useToast();
   const { searchResults, currentMatch, totalMatches, searchNext, searchPrevious, clearSearch } = usePDFSearch(searchQuery);
+  
+  // Send search query to PDF iframe
+  useEffect(() => {
+    if (searchQuery) {
+      const iframe = document.querySelector('[data-testid="pdf-iframe"]') as HTMLIFrameElement;
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({
+          type: 'search',
+          query: searchQuery
+        }, '*');
+      }
+    }
+  }, [searchQuery]);
 
   const handleDownload = async () => {
     try {

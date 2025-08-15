@@ -75,27 +75,13 @@ export function PDFViewer({ filing, company }: PDFViewerProps) {
           {/* PDF Content Area */}
           <div className="flex-1 overflow-auto p-4" data-testid="pdf-content">
             <div className="max-w-4xl mx-auto bg-white shadow-lg rounded-lg overflow-hidden">
-              {/* Mock PDF Page - In real app, this would be PDF.js canvas */}
-              <div 
-                className="w-full bg-white p-8 min-h-[800px] flex items-center justify-center border"
+              <iframe
+                src={`/api/filings/${filing.id}/view`}
+                className="w-full h-[800px] border-0"
                 style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
-                data-testid="pdf-page"
-              >
-                <div className="text-center text-gray-600">
-                  <FileText className="w-24 h-24 mx-auto mb-4 text-gray-300" />
-                  <h3 className="text-xl font-semibold mb-2">{filing.title}</h3>
-                  <p className="text-sm mb-4">Page {currentPage} of {totalPages}</p>
-                  <div className="max-w-md text-xs text-left bg-gray-50 p-4 rounded">
-                    <p className="mb-2"><strong>Company:</strong> {company?.name}</p>
-                    <p className="mb-2"><strong>Form Type:</strong> {filing.formType}</p>
-                    <p className="mb-2"><strong>Filing Date:</strong> {new Date(filing.filingDate).toLocaleDateString()}</p>
-                    <p><strong>Accession Number:</strong> {filing.accessionNumber}</p>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-4">
-                    In a production app, this would render the actual PDF content using PDF.js
-                  </p>
-                </div>
-              </div>
+                data-testid="pdf-iframe"
+                title={`${filing.title} - ${company?.name}`}
+              />
             </div>
           </div>
 

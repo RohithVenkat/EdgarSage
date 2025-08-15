@@ -181,8 +181,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid filing IDs" });
       }
 
-      const JSZip = await import('jszip');
-      const zip = new JSZip.default();
+      const JSZip = require('jszip');
+      const zip = new JSZip();
 
       for (const filingId of filingIds) {
         const filing = await storage.getFiling(filingId);
@@ -213,7 +213,166 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.send(zipBuffer);
 
     } catch (error) {
+      console.error('Batch download error:', error);
       res.status(500).json({ message: "Failed to create batch download" });
+    }
+  });
+
+  // Proxy SEC document for PDF viewing (to avoid CORS issues)
+  app.get("/api/filings/:id/view", async (req, res) => {
+    try {
+      const filing = await storage.getFiling(req.params.id);
+      if (!filing) {
+        return res.status(404).json({ message: "Filing not found" });
+      }
+
+      const documentResponse = await fetch(filing.documentUrl, {
+        headers: {
+          ...secHeaders,
+          'Accept': '*/*'
+        },
+        redirect: 'follow'
+      });
+
+      if (!documentResponse.ok) {
+        throw new Error(`SEC server returned ${documentResponse.status}`);
+      }
+
+      const document = await documentResponse.text();
+      
+      // Convert plain text to HTML with auto-highlighting
+      let processedDocument = document.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      
+      // Auto-highlight financial statements
+      const financialTerms = [
+        'CONSOLIDATED STATEMENTS OF INCOME',
+        'CONSOLIDATED BALANCE SHEETS',
+        'CONSOLIDATED STATEMENTS OF CASH FLOWS',
+        'INCOME STATEMENT',
+        'BALANCE SHEET',
+        'CASH FLOW STATEMENT',
+        'STATEMENT OF OPERATIONS'
+      ];
+      
+      // Auto-highlight EBITDA terms  
+      const ebitdaTerms = [
+        'EBITDA',
+        'Earnings before interest, taxes, depreciation and amortization',
+        'Adjusted EBITDA',
+        'EBITDA margin'
+      ];
+      
+      // Auto-highlight guidance terms
+      const guidanceTerms = [
+        'forward-looking statements',
+        'guidance',
+        'outlook',
+        'expectations',
+        'projected',
+        'estimates',
+        'forecasts'
+      ];
+      
+      // Apply highlighting
+      financialTerms.forEach(term => {
+        const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+        processedDocument = processedDocument.replace(regex, '<span class="highlight-financials">$1</span>');
+      });
+      
+      ebitdaTerms.forEach(term => {
+        const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+        processedDocument = processedDocument.replace(regex, '<span class="highlight-ebitda">$1</span>');
+      });
+      
+      guidanceTerms.forEach(term => {
+        const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+        processedDocument = processedDocument.replace(regex, '<span class="highlight-guidance">$1</span>');
+      });
+      
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8">
+          <title>${filing.title}</title>
+          <style>
+            body { 
+              font-family: monospace; 
+              white-space: pre-wrap; 
+              padding: 20px; 
+              line-height: 1.4; 
+              background: #fff;
+              color: #333;
+            }
+            .highlight-financials { 
+              background-color: #fef3c7; 
+              padding: 2px 4px;
+              border-radius: 3px;
+              font-weight: bold;
+            }
+            .highlight-ebitda { 
+              background-color: #d1fae5; 
+              padding: 2px 4px;
+              border-radius: 3px;
+              font-weight: bold;
+            }
+            .highlight-guidance { 
+              background-color: #e0e7ff; 
+              padding: 2px 4px;
+              border-radius: 3px;
+              font-weight: bold;
+            }
+            .search-highlight {
+              background-color: #ff0;
+              padding: 1px 2px;
+            }
+          </style>
+          <script>
+            // Simple search functionality
+            window.addEventListener('message', function(event) {
+              if (event.data.type === 'search' && event.data.query) {
+                const query = event.data.query;
+                const body = document.body;
+                const walker = document.createTreeWalker(
+                  body,
+                  NodeFilter.SHOW_TEXT,
+                  null,
+                  false
+                );
+                
+                const textNodes = [];
+                let node;
+                while (node = walker.nextNode()) {
+                  textNodes.push(node);
+                }
+                
+                textNodes.forEach(function(textNode) {
+                  const text = textNode.textContent;
+                  if (text.toLowerCase().includes(query.toLowerCase())) {
+                    const highlightedText = text.replace(
+                      new RegExp(query, 'gi'),
+                      function(match) { return '<span class="search-highlight">' + match + '</span>'; }
+                    );
+                    const wrapper = document.createElement('span');
+                    wrapper.innerHTML = highlightedText;
+                    textNode.parentNode.replaceChild(wrapper, textNode);
+                  }
+                });
+              }
+            });
+          </script>
+        </head>
+        <body>${processedDocument}</body>
+        </html>
+      `;
+      
+      res.setHeader('Content-Type', 'text/html');
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.send(htmlContent);
+
+    } catch (error) {
+      console.error('View error:', error);
+      res.status(500).json({ message: error instanceof Error ? error.message : "Failed to view filing" });
     }
   });
 
