@@ -279,56 +279,87 @@ Direct link: ${filing.documentUrl}
         document = `SEC FILING INFORMATION\n\nTitle: ${filing.title}\nForm Type: ${filing.formType}\nFiling Date: ${new Date(filing.filingDate).toLocaleDateString()}\nAccession Number: ${filing.accessionNumber}\n\nDocument not directly accessible from this server.\nPlease visit SEC.gov directly to view the full filing.`;
       }
       
-      // Convert plain text to HTML with auto-highlighting
-      let processedDocument = document.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // Check if document is HTML or plain text
+      let processedDocument;
+      if (document.includes('<!DOCTYPE') || document.includes('<html') || document.includes('<HTML')) {
+        // Document is HTML - enhance it with our styles
+        processedDocument = document
+          // Fix relative URLs to absolute URLs
+          .replace(/src=\"\\//g, 'src=\"https://www.sec.gov/')
+          .replace(/href=\"\\//g, 'href=\"https://www.sec.gov/')
+          // Add our custom CSS for highlighting
+          .replace('</head>', `
+            <style>
+              body { font-family: Arial, sans-serif; line-height: 1.6; max-width: 100%; margin: 0 auto; padding: 20px; }
+              .highlight-financials { background-color: #fef3c7 !important; padding: 2px 4px; border-radius: 3px; font-weight: bold; }
+              .highlight-ebitda { background-color: #d1fae5 !important; padding: 2px 4px; border-radius: 3px; font-weight: bold; }
+              .highlight-guidance { background-color: #e0e7ff !important; padding: 2px 4px; border-radius: 3px; font-weight: bold; }
+              .search-highlight { background-color: #ff0 !important; padding: 1px 2px; }
+              table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+              td, th { border: 1px solid #ddd; padding: 8px; text-align: left; }
+              th { background-color: #f2f2f2; }
+            </style>
+            <script>
+              window.addEventListener('DOMContentLoaded', function() {
+                setTimeout(function() {
+                  const body = document.body;
+                  let html = body.innerHTML;
+                  
+                  // Financial statements highlighting
+                  const financialTerms = ['CONSOLIDATED STATEMENTS OF INCOME', 'CONSOLIDATED BALANCE SHEETS', 'CONSOLIDATED STATEMENTS OF CASH FLOWS', 'INCOME STATEMENT', 'BALANCE SHEET', 'CASH FLOW STATEMENT', 'STATEMENT OF OPERATIONS'];
+                  financialTerms.forEach(term => {
+                    const regex = new RegExp('(' + term + ')', 'gi');
+                    html = html.replace(regex, '<span class=\"highlight-financials\">$1</span>');
+                  });
+                  
+                  // EBITDA highlighting
+                  const ebitdaTerms = ['EBITDA', 'Earnings before interest, taxes, depreciation and amortization', 'Adjusted EBITDA', 'EBITDA margin'];
+                  ebitdaTerms.forEach(term => {
+                    const regex = new RegExp('(' + term + ')', 'gi');
+                    html = html.replace(regex, '<span class=\"highlight-ebitda\">$1</span>');
+                  });
+                  
+                  // Guidance highlighting
+                  const guidanceTerms = ['forward-looking statements', 'guidance', 'outlook', 'expectations', 'projected', 'estimates', 'forecasts'];
+                  guidanceTerms.forEach(term => {
+                    const regex = new RegExp('(' + term + ')', 'gi');
+                    html = html.replace(regex, '<span class=\"highlight-guidance\">$1</span>');
+                  });
+                  
+                  body.innerHTML = html;
+                }, 100);
+              });
+              
+              // Search functionality
+              window.addEventListener('message', function(event) {
+                if (event.data.type === 'search' && event.data.query) {
+                  const query = event.data.query;
+                  const body = document.body;
+                  let html = body.innerHTML;
+                  
+                  // Remove previous search highlights
+                  html = html.replace(/<span class=\"search-highlight\">(.*?)<\\/span>/gi, '$1');
+                  
+                  // Add new search highlights
+                  if (query.length > 2) {
+                    const regex = new RegExp('(' + query.replace(/[.*+?^${}()|[\\\\]\\\\]/g, '\\\\\\\\$&') + ')', 'gi');
+                    html = html.replace(regex, '<span class=\"search-highlight\">$1</span>');
+                  }
+                  
+                  body.innerHTML = html;
+                }
+              });
+            </script>
+            </head>`);
+      } else {
+        // Document is plain text - convert to HTML format
+        processedDocument = document.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
       
-      // Auto-highlight financial statements
-      const financialTerms = [
-        'CONSOLIDATED STATEMENTS OF INCOME',
-        'CONSOLIDATED BALANCE SHEETS',
-        'CONSOLIDATED STATEMENTS OF CASH FLOWS',
-        'INCOME STATEMENT',
-        'BALANCE SHEET',
-        'CASH FLOW STATEMENT',
-        'STATEMENT OF OPERATIONS'
-      ];
-      
-      // Auto-highlight EBITDA terms  
-      const ebitdaTerms = [
-        'EBITDA',
-        'Earnings before interest, taxes, depreciation and amortization',
-        'Adjusted EBITDA',
-        'EBITDA margin'
-      ];
-      
-      // Auto-highlight guidance terms
-      const guidanceTerms = [
-        'forward-looking statements',
-        'guidance',
-        'outlook',
-        'expectations',
-        'projected',
-        'estimates',
-        'forecasts'
-      ];
-      
-      // Apply highlighting
-      financialTerms.forEach(term => {
-        const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-        processedDocument = processedDocument.replace(regex, '<span class="highlight-financials">$1</span>');
-      });
-      
-      ebitdaTerms.forEach(term => {
-        const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-        processedDocument = processedDocument.replace(regex, '<span class="highlight-ebitda">$1</span>');
-      });
-      
-      guidanceTerms.forEach(term => {
-        const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-        processedDocument = processedDocument.replace(regex, '<span class="highlight-guidance">$1</span>');
-      });
-      
-      const htmlContent = `
+      // For HTML documents, use the enhanced version with highlighting
+      // For plain text, wrap in simple HTML structure
+      if (!processedDocument.includes('<!DOCTYPE') && !processedDocument.includes('<html')) {
+        processedDocument = `
         <!DOCTYPE html>
         <html>
         <head>
@@ -366,48 +397,16 @@ Direct link: ${filing.documentUrl}
               padding: 1px 2px;
             }
           </style>
-          <script>
-            // Simple search functionality
-            window.addEventListener('message', function(event) {
-              if (event.data.type === 'search' && event.data.query) {
-                const query = event.data.query;
-                const body = document.body;
-                const walker = document.createTreeWalker(
-                  body,
-                  NodeFilter.SHOW_TEXT,
-                  null,
-                  false
-                );
-                
-                const textNodes = [];
-                let node;
-                while (node = walker.nextNode()) {
-                  textNodes.push(node);
-                }
-                
-                textNodes.forEach(function(textNode) {
-                  const text = textNode.textContent;
-                  if (text.toLowerCase().includes(query.toLowerCase())) {
-                    const highlightedText = text.replace(
-                      new RegExp(query, 'gi'),
-                      function(match) { return '<span class="search-highlight">' + match + '</span>'; }
-                    );
-                    const wrapper = document.createElement('span');
-                    wrapper.innerHTML = highlightedText;
-                    textNode.parentNode.replaceChild(wrapper, textNode);
-                  }
-                });
-              }
-            });
-          </script>
         </head>
         <body>${processedDocument}</body>
         </html>
-      `;
+        `;
+      }
       
-      res.setHeader('Content-Type', 'text/html');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-      res.send(htmlContent);
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+      res.send(processedDocument);
 
     } catch (error) {
       console.error('View error:', error);
