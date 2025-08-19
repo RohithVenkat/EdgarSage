@@ -1,6 +1,6 @@
 # SEC EDGAR Analyzer
 
-## Overview
+### Overview
 
 This is a financial filings research platform that allows users to search, view, and analyze SEC EDGAR documents. The application enables users to search for company filings by ticker symbol, filter by filing types (10-K, 10-Q), and view the documents in an integrated PDF viewer with advanced features like search, bookmarks, and financial data highlighting.
 
